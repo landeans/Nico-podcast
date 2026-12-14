@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f3d44">
+<meta name="theme-color" content="#FED480">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,35 +11,35 @@
 <meta name="apple-mobile-web-app-title" content="Nico Podcast">
 <title>Nico Podcast</title>
 <style>
-:root{--bg:#0b2d33;--card:#134650;--acc:#f2b84b;--tx:#eef6f6;--mut:#9cbcc0;--ok:#5ec27f}
+:root{--bg:#FFEBC2;--card:#FFF8E8;--acc:#5f8a38;--tx:#2f3a1f;--mut:#6b6a44;--ok:#85a552}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding-bottom:150px}
-header{position:sticky;top:0;background:var(--bg);padding:12px;z-index:5;border-bottom:1px solid #1d5560}
+header{position:sticky;top:0;background:#FED480;padding:12px;z-index:5;border-bottom:1px solid #d9b866}
 h1{margin:0 0 8px;font-size:20px}
 .row{display:flex;gap:8px}
 input[type=search]{flex:1;padding:10px;border-radius:10px;border:0;background:var(--card);color:var(--tx);font-size:16px}
-button{background:var(--card);color:var(--tx);border:0;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
-button.acc{background:var(--acc);color:#222;font-weight:600}
+button{background:#F1DCA6;color:var(--tx);border:0;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
+button.acc{background:var(--acc);color:#fff;font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px}
 .chips button{white-space:nowrap;padding:8px 12px;border-radius:20px}
-.chips button.on{background:var(--acc);color:#222}
+.chips button{background:#FFF3CF}.chips button.on{background:var(--acc);color:#fff}
 main{padding:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .pod{background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer}
-.pod img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#0b2d33}
+.pod img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#E8D5A5}
 .pod div{padding:8px;font-size:13px}.pod b{display:block;font-size:14px}
 .ep{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px}
 .ep h3{margin:0 0 4px;font-size:15px}.ep small{color:var(--mut)}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;margin-right:6px;font-weight:600}
-.t-new{background:#2c6a78}.t-cur{background:var(--acc);color:#222}.t-ok{background:var(--ok);color:#12301c}
-.bar{height:4px;background:#0b2d33;border-radius:2px;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.t-new{background:#ddb198;color:#4a2f20}.t-cur{background:var(--acc);color:#fff}.t-ok{background:var(--ok);color:#1f2b12}
+.bar{height:4px;background:#E8D5A5;border-radius:2px;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .head{display:flex;gap:12px;align-items:center;margin-bottom:12px}.head img{width:84px;height:84px;border-radius:12px}
-#player{position:fixed;left:0;right:0;bottom:0;background:#071f24;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #1d5560;z-index:9}
+#player{position:fixed;left:0;right:0;bottom:0;background:#516c35;color:#FFF8E8;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #3d5428;z-index:9}
 #player .t{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
 #seek{width:100%}
 .ctl{flex-wrap:wrap;display:flex;gap:8px;justify-content:center;align-items:center;margin-top:6px}
-.msg{color:var(--mut);text-align:center;padding:24px}
+#player button.acc{background:#FED480;color:#2f3a1f}#seek{accent-color:#FED480}.pod,.ep{box-shadow:0 1px 3px rgba(80,60,10,.25)}input[type=search]{border:1px solid #d9b866!important}.msg{color:var(--mut);text-align:center;padding:24px}
 </style>
 </head>
 <body>
