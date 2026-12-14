@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d44">
+<title>Nico Podcast</title>
+<style>
+:root{--bg:#0b2d33;--card:#134650;--acc:#f2b84b;--tx:#eef6f6;--mut:#9cbcc0;--ok:#5ec27f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding-bottom:150px}
+header{position:sticky;top:0;background:var(--bg);padding:12px;z-index:5;border-bottom:1px solid #1d5560}
+h1{margin:0 0 8px;font-size:20px}
+.row{display:flex;gap:8px}
+input[type=search]{flex:1;padding:10px;border-radius:10px;border:0;background:var(--card);color:var(--tx);font-size:16px}
+button{background:var(--card);color:var(--tx);border:0;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
+button.acc{background:var(--acc);color:#222;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px}
+.chips button{white-space:nowrap;padding:8px 12px;border-radius:20px}
+.chips button.on{background:var(--acc);color:#222}
+main{padding:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pod{background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer}
+.pod img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#0b2d33}
+.pod div{padding:8px;font-size:13px}.pod b{display:block;font-size:14px}
+.ep{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px}
+.ep h3{margin:0 0 4px;font-size:15px}.ep small{color:var(--mut)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;margin-right:6px;font-weight:600}
+.t-new{background:#2c6a78}.t-cur{background:var(--acc);color:#222}.t-ok{background:var(--ok);color:#12301c}
+.bar{height:4px;background:#0b2d33;border-radius:2px;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:12px}.head img{width:84px;height:84px;border-radius:12px}
+#player{position:fixed;left:0;right:0;bottom:0;background:#071f24;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #1d5560;z-index:9}
+#player .t{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+#seek{width:100%}
+.ctl{flex-wrap:wrap;display:flex;gap:8px;justify-content:center;align-items:center;margin-top:6px}
+.msg{color:var(--mut);text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎙️ Nico Podcast</h1>
+  <form class="row" id="f"><input type="search" id="q" placeholder="Buscar podcast en español…"><button class="acc">Buscar</button></form>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="main"></main>
+<div id="player">
+  <div class="t" id="pt">Nada en reproducción</div>
+  <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
+  <div class="ctl">
+    <button id="b-15">⏪ 15</button>
+    <button class="acc" id="bplay">▶ Play</button>
+    <button id="bpause">⏸ Pausa</button>
+    <button id="bstop">⏹ Stop</button>
+    <button id="b30">30 ⏩</button>
+    <button id="bspd">1x</button><button id="bsl">😴 Off</button><button id="bq">📋 Cola 0</button>
+  </div>
+</div>
+<audio id="au" preload="none"></audio>
+<script>
+const CATS={"⭐ Mis podcasts":"@subs","🆕 Novedades":"@new","📰 Noticias":"noticias actualidad","😂 Humor":"humor comedia","🔬 Ciencia":"ciencia divulgación","📜 Historia":"historia","⚽ Deportes":"deportes","🎬 Cine y TV":"cine series","💻 Tecnología":"tecnología","💼 Negocios":"negocios economía","🧠 Salud":"salud bienestar","🕵️ Crimen":"crimen true crime","🎵 Música":"música","📚 Educación":"aprender educación","🧘 Desarrollo":"desarrollo personal"};
+const $=s=>document.querySelector(s),au=$('#au'),main=$('#main');
+const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let st=LS('wp_st',{}),subs=LS('wp_subs',{}),showHidden=false,cur=null,curPod=null,spd=1,lastSave=0;
+function jsonp(url){return new Promise((res,rej)=>{const n='cb'+Math.random().toString(36).slice(2),s=document.createElement('script');
+ const t=setTimeout(()=>{rej('timeout');s.remove()},12000);
+ window[n]=d=>{clearTimeout(t);res(d);delete window[n];s.remove()};
+ s.onerror=()=>{clearTimeout(t);rej('error')};s.src=url+'&callback='+n;document.head.appendChild(s)})}
+const api='https://itunes.apple.com/';
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>{s=Math.floor(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+const chips=$('#chips');
+Object.keys(CATS).forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>{[...chips.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');cat(k)};chips.appendChild(b)});
+$('#f').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(q)search(q)};
+async function search(q){
+ main.innerHTML='<p class="msg">Buscando…</p>';
+ try{const d=await jsonp(`${api}search?media=podcast&country=ES&lang=es_es&limit=30&term=${encodeURIComponent(q)}`);grid(d.results)}
+ catch(e){main.innerHTML='<p class="msg">No se pudo conectar. Revisa la conexión.</p>'}}
+function cat(k){const t=CATS[k];if(t==='@new')return news();if(t==='@subs'){const l=Object.values(subs);return l.length?grid(l):main.innerHTML='<p class="msg">Aún no tienes podcasts guardados. Abre uno y pulsa ⭐ Guardar.</p>'}search(t+' podcast')}
+function grid(list){
+ list=list.filter(p=>p.collectionId);
+ if(!list.length){main.innerHTML='<p class="msg">Sin resultados.</p>';return}
+ main.innerHTML='<div class="grid"></div>';const g=main.firstChild;
+ list.forEach(p=>{const d=document.createElement('div');d.className='pod';
+  d.innerHTML=`<img loading="lazy" src="${p.artworkUrl600||p.artworkUrl100}" alt=""><div><b>${esc(p.collectionName)}</b>${esc(p.artistName)}</div>`;
+  d.onclick=()=>open(p);g.appendChild(d)})}
+async function open(p){
+ curPod={id:p.collectionId,collectionId:p.collectionId,collectionName:p.collectionName,artistName:p.artistName,artworkUrl100:p.artworkUrl100,artworkUrl600:p.artworkUrl600};
+ main.innerHTML='<p class="msg">Cargando episodios…</p>';
+ try{const d=await jsonp(`${api}lookup?id=${p.collectionId}&media=podcast&entity=podcastEpisode&limit=60&country=ES`);
+  const eps=d.results.filter(r=>r.episodeUrl);eps.forEach(e=>e._pod=curPod);renderEps(eps)}
+ catch(e){main.innerHTML='<p class="msg">No se pudieron cargar los episodios.</p>'}}
+function status(id){const s=st[id]||{};return s.done?'ok':(s.pos>5?'cur':'new')}
+function renderEps(eps){
+ const p=curPod,saved=!!subs[p.collectionId],nh=eps.filter(e=>st[e.trackId]?.hidden).length;
+ main.innerHTML=`<button id="back">← Volver</button><div class="head" style="margin-top:12px"><img src="${p.artworkUrl100}" alt=""><div><b>${esc(p.collectionName)}</b><br><small>${esc(p.artistName)}</small><div class="acts">${p.collectionId?`<button id="sv">${saved?'★ Guardado':'☆ Guardar'}</button>`:''}<button id="sh">${showHidden?'Ocultar escuchados':'Ver ocultos ('+nh+')'}</button></div></div></div><div id="list"></div>`;
+ $('#back').onclick=()=>history.length&&location.reload();
+ if($('#sv'))$('#sv').onclick=()=>{subs[p.collectionId]?delete subs[p.collectionId]:subs[p.collectionId]=p;save('wp_subs',subs);renderEps(eps)};
+ $('#sh').onclick=()=>{showHidden=!showHidden;renderEps(eps)};
+ const L=$('#list');
+ eps.forEach(e=>{const s=st[e.trackId]||{};if(s.hidden&&!showHidden)return;const k=status(e.trackId),dur=(e.trackTimeMillis||0)/1000;
+  const d=document.createElement('div');d.className='ep';
+  d.innerHTML=`<span class="tag t-${k}">${{new:'No escuchado',cur:'En curso',ok:'Escuchado'}[k]}</span><small>${new Date(e.releaseDate).toLocaleDateString('es-ES')}${dur?' · '+fmt(dur):''}</small>${!p.collectionId?'<small>'+esc(e._pod.collectionName)+'</small>':''}<h3>${esc(e.trackName)}</h3>${k==='cur'&&dur?`<div class="bar"><i style="width:${Math.min(100,s.pos/dur*100)}%"></i></div>`:''}<div class="acts"><button class="acc">▶ ${k==='cur'?'Continuar':'Reproducir'}</button><button class="q">➕ Cola</button><button class="dl">${dls[e.trackId]?'✓ Descargado':'⬇ Descargar'}</button>${k==='ok'||s.hidden?`<button class="hid">${s.hidden?'👁 Mostrar':'🙈 Ocultar'}</button>`:''}${k!=='new'?'<button class="rst">↺ Marcar no escuchado</button>':'<button class="mk">✓ Marcar escuchado</button>'}</div>`;
+  d.querySelector('.acc').onclick=()=>play(e);d.querySelector('.q').onclick=()=>addQ(e);d.querySelector('.dl').onclick=ev=>download(e,ev.target);
+  const h=d.querySelector('.hid');if(h)h.onclick=()=>{st[e.trackId]={...s,hidden:!s.hidden};save('wp_st',st);renderEps(eps)};
+  const r=d.querySelector('.rst');if(r)r.onclick=()=>{st[e.trackId]={};save('wp_st',st);renderEps(eps)};
+  const m=d.querySelector('.mk');if(m)m.onclick=()=>{st[e.trackId]={done:true};save('wp_st',st);renderEps(eps)};
+  L.appendChild(d)});
+ if(!L.children.length)L.innerHTML='<p class="msg">No hay episodios visibles.</p>';
+ window._eps=eps}
+function play(e){
+ cur=e;const s=st[e.trackId]||{};srcFor(e).then(u=>{au.src=u;au.playbackRate=spd;au.play().catch(()=>{})});
+ au.onloadedmetadata=()=>{if(s.pos>5&&!s.done)au.currentTime=s.pos};
+ $('#pt').textContent=e.trackName;
+ st[e.trackId]={...s,done:false,pos:s.done?0:s.pos||0};save('wp_st',st);
+ if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:e.trackName,artist:e._pod?.collectionName||'',artwork:[{src:e._pod?.artworkUrl600||'',sizes:'600x600'}]});
+  navigator.mediaSession.setActionHandler('play',()=>au.play());navigator.mediaSession.setActionHandler('pause',()=>au.pause());
+  navigator.mediaSession.setActionHandler('seekbackward',()=>au.currentTime-=15);navigator.mediaSession.setActionHandler('seekforward',()=>au.currentTime+=30)}}
+function persist(force){if(!cur)return;const n=Date.now();if(!force&&n-lastSave<4000)return;lastSave=n;
+ const s=st[cur.trackId]||{};st[cur.trackId]={...s,pos:au.currentTime};
+ if(au.duration&&au.currentTime/au.duration>.95)st[cur.trackId]={done:true};save('wp_st',st)}
+au.ontimeupdate=()=>{if(au.duration)$('#seek').value=au.currentTime/au.duration*100;persist()};
+au.onended=()=>{if(cur){st[cur.trackId]={done:true};save('wp_st',st)}const n=q.shift();save('wp_q',q);updQ();if(n)play(n);else if(window._eps&&$('#list'))renderEps(window._eps)};
+au.onpause=()=>persist(true);
+$('#seek').oninput=e=>{if(au.duration)au.currentTime=e.target.value/100*au.duration};
+$('#bplay').onclick=()=>{if(au.src)au.play()};
+$('#bpause').onclick=()=>au.pause();
+$('#bstop').onclick=()=>{persist(true);au.pause();au.currentTime=0;if(cur){const s=st[cur.trackId]||{};st[cur.trackId]={...s,pos:0};save('wp_st',st)};$('#seek').value=0;if(window._eps&&$('#list'))renderEps(window._eps)};
+$('#b-15').onclick=()=>au.currentTime=Math.max(0,au.currentTime-15);
+$('#b30').onclick=()=>au.currentTime+=30;
+$('#bspd').onclick=()=>{const o=[1,1.25,1.5,2,.75];spd=o[(o.indexOf(spd)+1)%o.length];au.playbackRate=spd;$('#bspd').textContent=spd+'x'};
+
+let q=LS('wp_q',[]),dls=LS('wp_dl',{}),slEnd=0,slI=0;
+const slim=e=>({trackId:e.trackId,trackName:e.trackName,episodeUrl:e.episodeUrl,releaseDate:e.releaseDate,trackTimeMillis:e.trackTimeMillis,_pod:e._pod});
+function updQ(){$('#bq').textContent='📋 Cola '+q.length}
+function addQ(e){if(!q.some(x=>x.trackId===e.trackId)){q.push(slim(e));save('wp_q',q);updQ()}}
+$('#bq').onclick=()=>{main.innerHTML='<button id="back">← Volver</button><h3>Cola de reproducción</h3><div id="ql"></div>';$('#back').onclick=()=>location.reload();const L=$('#ql');
+ if(!q.length)L.innerHTML='<p class="msg">La cola está vacía. Usa ➕ Cola en un episodio.</p>';
+ q.forEach((e,i)=>{const d=document.createElement('div');d.className='ep';d.innerHTML=`<small>${esc(e._pod?.collectionName)}</small><h3>${esc(e.trackName)}</h3><div class="acts"><button class="acc">▶ Ahora</button><button class="x">✕ Quitar</button></div>`;
+  d.querySelector('.acc').onclick=()=>{q.splice(i,1);save('wp_q',q);updQ();play(e)};
+  d.querySelector('.x').onclick=()=>{q.splice(i,1);save('wp_q',q);updQ();$('#bq').click()};L.appendChild(d)})};
+$('#bsl').onclick=()=>{const o=[0,15,30,60];slI=(slI+1)%4;const m=o[slI];slEnd=m?Date.now()+m*60000:0;$('#bsl').textContent=m?'😴 '+m+' min':'😴 Off'};
+au.addEventListener('timeupdate',()=>{if(slEnd&&Date.now()>=slEnd){au.pause();slEnd=0;slI=0;$('#bsl').textContent='😴 Off'}});
+async function download(e,b){
+ try{const c=await caches.open('nico');
+  if(dls[e.trackId]){await c.delete(e.episodeUrl);delete dls[e.trackId];save('wp_dl',dls);b.textContent='⬇ Descargar';return}
+  b.textContent='⏳ Descargando…';const r=await fetch(e.episodeUrl);if(!r.ok)throw 0;
+  await c.put(e.episodeUrl,new Response(await r.blob()));dls[e.trackId]=1;save('wp_dl',dls);b.textContent='✓ Descargado'}
+ catch(x){b.textContent='⬇ Este podcast no permite descargar'}}
+async function srcFor(e){if(dls[e.trackId]){try{const m=await(await caches.open('nico')).match(e.episodeUrl);if(m)return URL.createObjectURL(await m.blob())}catch(x){}}return e.episodeUrl}
+async function news(){
+ const l=Object.values(subs);if(!l.length){main.innerHTML='<p class="msg">Guarda algún podcast con ☆ para ver aquí sus novedades.</p>';return}
+ main.innerHTML='<p class="msg">Buscando novedades…</p>';const all=[];
+ await Promise.all(l.map(async p=>{try{const d=await jsonp(`${api}lookup?id=${p.collectionId}&media=podcast&entity=podcastEpisode&limit=5&country=ES`);d.results.filter(r=>r.episodeUrl).forEach(e=>{e._pod=p;all.push(e)})}catch(x){}}));
+ all.sort((a,b)=>new Date(b.releaseDate)-new Date(a.releaseDate));
+ curPod={collectionId:0,collectionName:'Novedades',artistName:'Últimos episodios de tus podcasts guardados',artworkUrl100:'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Ctext y=%278.5%27 font-size=%278%27%3E🆕%3C/text%3E%3C/svg%3E'};
+ renderEps(all.slice(0,40))}
+updQ();
+chips.children[2].click();
+</script>
+</body>
+</html>
