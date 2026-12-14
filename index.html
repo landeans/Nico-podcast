@@ -115,7 +115,7 @@ function renderEps(eps){
   L.appendChild(d)});
  if(!L.children.length)L.innerHTML='<p class="msg">No hay episodios visibles.</p>';
  window._eps=eps}
-function play(e,list){if(list)curList=list.map(slim);
+function play(e,list){if(list)curList=list.map(slim);save('wp_cur',slim(e));if(list)save('wp_list',curList);
  cur=e;const s=st[e.trackId]||{};srcFor(e).then(u=>{au.src=u;au.playbackRate=spd;au.play().catch(()=>{})});
  au.onloadedmetadata=()=>{if(s.pos>5&&!s.done)au.currentTime=s.pos};
  $('#pt').textContent=e.trackName;
@@ -130,7 +130,7 @@ au.ontimeupdate=()=>{if(au.duration)$('#seek').value=au.currentTime/au.duration*
 au.onended=()=>{if(cur){st[cur.trackId]={done:true};save('wp_st',st)}const n=q.shift();save('wp_q',q);updQ();const nx=n||nextInList();if(nx)play(nx);if(window._eps&&$('#list'))renderEps(window._eps)};
 au.onpause=()=>persist(true);
 $('#seek').oninput=e=>{if(au.duration)au.currentTime=e.target.value/100*au.duration};
-$('#bplay').onclick=()=>{if(au.src)au.play()};
+$('#bplay').onclick=()=>{if(au.src&&!au.error)au.play();else if(cur)play(cur)};
 $('#bpause').onclick=()=>au.pause();
 $('#bstop').onclick=()=>{persist(true);au.pause();au.currentTime=0;if(cur){const s=st[cur.trackId]||{};st[cur.trackId]={...s,pos:0};save('wp_st',st)};$('#seek').value=0;if(window._eps&&$('#list'))renderEps(window._eps)};
 $('#b-15').onclick=()=>au.currentTime=Math.max(0,au.currentTime-15);
@@ -180,6 +180,21 @@ function applyVol(){
 $('#vol').oninput=e=>{vol=+e.target.value;muted=false;save('wp_vol',vol);applyVol()};
 $('#bmute').onclick=()=>{muted=!muted;applyVol()};
 applyVol();
+
+function setMeta(e){if(!('mediaSession' in navigator))return;
+ navigator.mediaSession.metadata=new MediaMetadata({title:e.trackName,artist:e._pod?.collectionName||'',artwork:[{src:e._pod?.artworkUrl600||'',sizes:'600x600'}]});
+ navigator.mediaSession.setActionHandler('play',()=>{if(au.src&&!au.error)au.play();else if(cur)play(cur)});
+ navigator.mediaSession.setActionHandler('pause',()=>au.pause());
+ navigator.mediaSession.setActionHandler('seekbackward',()=>au.currentTime-=15);
+ navigator.mediaSession.setActionHandler('seekforward',()=>au.currentTime+=30)}
+function restore(){
+ const sc=LS('wp_cur',null);if(!sc||!sc.episodeUrl)return;
+ cur=sc;curList=LS('wp_list',[]);$('#pt').textContent=sc.trackName;setMeta(sc);
+ srcFor(sc).then(u=>{au.src=u;au.playbackRate=spd;const s=st[sc.trackId]||{};
+  au.onloadedmetadata=()=>{if(s.pos>5&&!s.done)au.currentTime=s.pos};au.load()})}
+addEventListener('pagehide',()=>persist(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persist(true)});
+restore();
 chips.children[2].click();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
