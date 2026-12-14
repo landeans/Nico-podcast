@@ -52,13 +52,14 @@ main{padding:12px}
 <div id="player">
   <div class="t" id="pt">Nada en reproducción</div>
   <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
+  <div class="ctl" style="margin-top:4px"><button id="bmute">🔊</button><input type="range" id="vol" min="0" max="100" value="80" step="1" style="flex:1;max-width:320px;accent-color:#FED480"><span id="vl" style="width:42px;text-align:right;font-size:13px">80%</span></div>
   <div class="ctl">
     <button id="b-15">⏪ 15</button>
     <button class="acc" id="bplay">▶ Play</button>
     <button id="bpause">⏸ Pausa</button>
     <button id="bstop">⏹ Stop</button>
     <button id="b30">30 ⏩</button>
-    <button id="bspd">1x</button><button id="bsl">😴 Off</button><button id="bq">📋 Cola 0</button>
+    <button id="bspd">1x</button><button id="bsl">😴 Off</button><button id="bq">📋 Cola 0</button><button id="bch">🔗 Auto ↓ antiguo</button>
   </div>
 </div>
 <audio id="au" preload="none"></audio>
@@ -106,15 +107,15 @@ function renderEps(eps){
  const L=$('#list');
  eps.forEach(e=>{const s=st[e.trackId]||{};if(s.hidden&&!showHidden)return;const k=status(e.trackId),dur=(e.trackTimeMillis||0)/1000;
   const d=document.createElement('div');d.className='ep';
-  d.innerHTML=`<span class="tag t-${k}">${{new:'No escuchado',cur:'En curso',ok:'Escuchado'}[k]}</span><small>${new Date(e.releaseDate).toLocaleDateString('es-ES')}${dur?' · '+fmt(dur):''}</small>${!p.collectionId?'<small>'+esc(e._pod.collectionName)+'</small>':''}<h3>${esc(e.trackName)}</h3>${k==='cur'&&dur?`<div class="bar"><i style="width:${Math.min(100,s.pos/dur*100)}%"></i></div>`:''}<div class="acts"><button class="acc">▶ ${k==='cur'?'Continuar':'Reproducir'}</button><button class="q">➕ Cola</button><button class="dl">${dls[e.trackId]?'✓ Descargado':'⬇ Descargar'}</button>${k==='ok'||s.hidden?`<button class="hid">${s.hidden?'👁 Mostrar':'🙈 Ocultar'}</button>`:''}${k!=='new'?'<button class="rst">↺ Marcar no escuchado</button>':'<button class="mk">✓ Marcar escuchado</button>'}</div>`;
-  d.querySelector('.acc').onclick=()=>play(e);d.querySelector('.q').onclick=()=>addQ(e);d.querySelector('.dl').onclick=ev=>download(e,ev.target);
+  if(cur&&cur.trackId===e.trackId)d.style.outline='2px solid #5f8a38';d.innerHTML=`<span class="tag t-${k}">${{new:'No escuchado',cur:'En curso',ok:'Escuchado'}[k]}</span><small>${new Date(e.releaseDate).toLocaleDateString('es-ES')}${dur?' · '+fmt(dur):''}</small>${!p.collectionId?'<small>'+esc(e._pod.collectionName)+'</small>':''}<h3>${esc(e.trackName)}</h3>${k==='cur'&&dur?`<div class="bar"><i style="width:${Math.min(100,s.pos/dur*100)}%"></i></div>`:''}<div class="acts"><button class="acc">▶ ${k==='cur'?'Continuar':'Reproducir'}</button><button class="q">➕ Cola</button><button class="dl">${dls[e.trackId]?'✓ Descargado':'⬇ Descargar'}</button>${k==='ok'||s.hidden?`<button class="hid">${s.hidden?'👁 Mostrar':'🙈 Ocultar'}</button>`:''}${k!=='new'?'<button class="rst">↺ Marcar no escuchado</button>':'<button class="mk">✓ Marcar escuchado</button>'}</div>`;
+  d.querySelector('.acc').onclick=()=>play(e,eps);d.querySelector('.q').onclick=()=>addQ(e);d.querySelector('.dl').onclick=ev=>download(e,ev.target);
   const h=d.querySelector('.hid');if(h)h.onclick=()=>{st[e.trackId]={...s,hidden:!s.hidden};save('wp_st',st);renderEps(eps)};
   const r=d.querySelector('.rst');if(r)r.onclick=()=>{st[e.trackId]={};save('wp_st',st);renderEps(eps)};
   const m=d.querySelector('.mk');if(m)m.onclick=()=>{st[e.trackId]={done:true};save('wp_st',st);renderEps(eps)};
   L.appendChild(d)});
  if(!L.children.length)L.innerHTML='<p class="msg">No hay episodios visibles.</p>';
  window._eps=eps}
-function play(e){
+function play(e,list){if(list)curList=list.map(slim);
  cur=e;const s=st[e.trackId]||{};srcFor(e).then(u=>{au.src=u;au.playbackRate=spd;au.play().catch(()=>{})});
  au.onloadedmetadata=()=>{if(s.pos>5&&!s.done)au.currentTime=s.pos};
  $('#pt').textContent=e.trackName;
@@ -126,7 +127,7 @@ function persist(force){if(!cur)return;const n=Date.now();if(!force&&n-lastSave<
  const s=st[cur.trackId]||{};st[cur.trackId]={...s,pos:au.currentTime};
  if(au.duration&&au.currentTime/au.duration>.95)st[cur.trackId]={done:true};save('wp_st',st)}
 au.ontimeupdate=()=>{if(au.duration)$('#seek').value=au.currentTime/au.duration*100;persist()};
-au.onended=()=>{if(cur){st[cur.trackId]={done:true};save('wp_st',st)}const n=q.shift();save('wp_q',q);updQ();if(n)play(n);else if(window._eps&&$('#list'))renderEps(window._eps)};
+au.onended=()=>{if(cur){st[cur.trackId]={done:true};save('wp_st',st)}const n=q.shift();save('wp_q',q);updQ();const nx=n||nextInList();if(nx)play(nx);if(window._eps&&$('#list'))renderEps(window._eps)};
 au.onpause=()=>persist(true);
 $('#seek').oninput=e=>{if(au.duration)au.currentTime=e.target.value/100*au.duration};
 $('#bplay').onclick=()=>{if(au.src)au.play()};
@@ -136,7 +137,7 @@ $('#b-15').onclick=()=>au.currentTime=Math.max(0,au.currentTime-15);
 $('#b30').onclick=()=>au.currentTime+=30;
 $('#bspd').onclick=()=>{const o=[1,1.25,1.5,2,.75];spd=o[(o.indexOf(spd)+1)%o.length];au.playbackRate=spd;$('#bspd').textContent=spd+'x'};
 
-let q=LS('wp_q',[]),dls=LS('wp_dl',{}),slEnd=0,slI=0;
+let curList=[],chain=LS('wp_chain','down'),vol=LS('wp_vol',80),muted=false,q=LS('wp_q',[]),dls=LS('wp_dl',{}),slEnd=0,slI=0;
 const slim=e=>({trackId:e.trackId,trackName:e.trackName,episodeUrl:e.episodeUrl,releaseDate:e.releaseDate,trackTimeMillis:e.trackTimeMillis,_pod:e._pod});
 function updQ(){$('#bq').textContent='📋 Cola '+q.length}
 function addQ(e){if(!q.some(x=>x.trackId===e.trackId)){q.push(slim(e));save('wp_q',q);updQ()}}
@@ -162,6 +163,23 @@ async function news(){
  curPod={collectionId:0,collectionName:'Novedades',artistName:'Últimos episodios de tus podcasts guardados',artworkUrl100:'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Ctext y=%278.5%27 font-size=%278%27%3E🆕%3C/text%3E%3C/svg%3E'};
  renderEps(all.slice(0,40))}
 updQ();
+
+function nextInList(){
+ if(chain==='off'||!cur||!curList.length)return null;
+ const i=curList.findIndex(x=>x.trackId===cur.trackId);if(i<0)return null;
+ const d=chain==='up'?-1:1;
+ for(let j=i+d;j>=0&&j<curList.length;j+=d){const x=curList[j],s=st[x.trackId]||{};if(!s.done&&!s.hidden)return x}
+ return null}
+const CHL={down:'🔗 Auto ↓ antiguo',up:'🔗 Auto ↑ reciente',off:'🔗 Auto: no'};
+$('#bch').textContent=CHL[chain]||CHL.down;
+$('#bch').onclick=()=>{chain={down:'up',up:'off',off:'down'}[chain]||'down';save('wp_chain',chain);$('#bch').textContent=CHL[chain]};
+function applyVol(){
+ au.volume=(muted||vol<=0)?0:Math.pow(10,(vol/100-1)*2);
+ $('#vol').value=vol;$('#vl').textContent=muted?'🔇':vol+'%';
+ $('#bmute').textContent=(muted||vol<=0)?'🔇':vol<35?'🔈':'🔊'}
+$('#vol').oninput=e=>{vol=+e.target.value;muted=false;save('wp_vol',vol);applyVol()};
+$('#bmute').onclick=()=>{muted=!muted;applyVol()};
+applyVol();
 chips.children[2].click();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
